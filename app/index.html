@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Management Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f3f4f6; color: #1f2937; padding: 40px 20px; }
+        .container { max-width: 700px; margin: 0 auto; }
+        h2 { margin-bottom: 20px; color: #111827; font-size: 1.5rem; font-weight: 600; }
+        
+        /* Modern Form & Cards Styling */
+        .card { background: #ffffff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 24px; border: 1px solid #e5e7eb; }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.875rem; color: #4b5563; }
+        input { width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem; outline: none; transition: border 0.2s; }
+        input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        
+        /* UI Buttons System */
+        .btn { display: inline-flex; align-items: center; justify-content: center; padding: 10px 16px; border: none; border-radius: 8px; font-weight: 500; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; text-decoration: none; }
+        .btn-primary { background-color: #2563eb; color: #ffffff; width: 100%; }
+        .btn-primary:hover { background-color: #1d4ed8; }
+        .btn-edit { background-color: #f3f4f6; color: #1f2937; margin-right: 8px; }
+        .btn-edit:hover { background-color: #e5e7eb; }
+        .btn-delete { background-color: #fee2e2; color: #dc2626; }
+        .btn-delete:hover { background-color: #fca5a5; }
+        .btn-secondary { background-color: #e5e7eb; color: #4b5563; margin-right: 8px; }
+        .btn-secondary:hover { background-color: #d1d5db; }
+        .btn-success { background-color: #10b981; color: white; }
+        .btn-success:hover { background-color: #059669; }
+
+        /* Dynamic Student Rows */
+        .student-item { background: #ffffff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); margin-bottom: 12px; border: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+        .student-info h3 { font-size: 1.05rem; color: #111827; margin-bottom: 2px; }
+        .student-info p { font-size: 0.875rem; color: #6b7280; }
+        .student-info small { color: #2563eb; font-weight: 500; display: inline-block; margin-top: 4px; }
+        .actions { display: flex; }
+
+        /* Inline Edit Form Overlay */
+        .edit-zone { display: none; margin-top: 10px; background: #f9fafb; padding: 16px; border-radius: 8px; border: 1px dashed #d1d5db; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Register New Student</h2>
+    <div class="card">
+        <form id="studentForm">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" id="name" placeholder="John Doe" required>
+            </div>
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="email" placeholder="john@example.com" required>
+            </div>
+            <div class="form-group">
+                <label>Course Track</label>
+                <input type="text" id="course" placeholder="Full Stack Web Development" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Student Record</button>
+        </form>
+    </div>
+
+    <h2>Active Student Directory</h2>
+    <div id="studentList">Loading directory...</div>
+</div>
+
+<script>
+    const API_URL = 'http://localhost:8080/student';
+
+    // 1. Fetch data and construct beautiful student rows + hidden edit blocks
+    async function fetchStudents() {
+        try {
+            const response = await fetch(API_URL);
+            const students = await response.json();
+            const listContainer = document.getElementById('studentList');
+            
+            if (students.length === 0) {
+                listContainer.innerHTML = '<div class="card" style="text-align:center; color:#6b7280;">No students currently registered.</div>';
+                return;
+            }
+
+            listContainer.innerHTML = students.map(student => `
+                <div>
+                    <div class="student-item" id="row-${student.id}">
+                        <div class="student-info">
+                            <h3>${student.name}</h3>
+                            <p>${student.email}</p>
+                            <small>${student.course}</small>
+                        </div>
+                        <div class="actions">
+                            <button class="btn btn-edit" onclick="toggleEditZone(${student.id})">Edit</button>
+                            <button class="btn btn-delete" onclick="deleteStudent(${student.id})">Delete</button>
+                        </div>
+                    </div>
+                    
+                    <div class="edit-zone" id="edit-zone-${student.id}">
+                        <div class="form-group">
+                            <label>Update Name</label>
+                            <input type="text" id="edit-name-${student.id}" value="${student.name}">
+                        </div>
+                        <div class="form-group">
+                            <label>Update Email</label>
+                            <input type="email" id="edit-email-${student.id}" value="${student.email}">
+                        </div>
+                        <div class="form-group">
+                            <label>Update Course</label>
+                            <input type="text" id="edit-course-${student.id}" value="${student.course}">
+                        </div>
+                        <button class="btn btn-secondary" onclick="toggleEditZone(${student.id})">Cancel</button>
+                        <button class="btn btn-success" onclick="updateStudent(${student.id})">Save Changes</button>
+                    </div>
+                </div>
+            `).join('');
+        } catch (error) {
+            listContainer.innerHTML = '<p style="color:#dc2626;">Failed to communicate with database server.</p>';
+        }
+    }
+
+    // 2. Open / Close the editing drawer inline
+    function toggleEditZone(id) {
+        const zone = document.getElementById(`edit-zone-${id}`);
+        zone.style.display = (zone.style.display === 'block') ? 'none' : 'block';
+    }
+
+    // 3. HTTP PUT request execution
+    async function updateStudent(id) {
+        const name = document.getElementById(`edit-name-${id}`).value;
+        const email = document.getElementById(`edit-email-${id}`).value;
+        const course = document.getElementById(`edit-course-${id}`).value;
+
+        const bodyData = new URLSearchParams();
+        bodyData.append('name', name);
+        bodyData.append('email', email);
+        bodyData.append('course', course);
+
+        try {
+            const response = await fetch(`${API_URL}/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: bodyData
+            });
+
+            if (response.ok) {
+                fetchStudents(); // Refresh complete list view state cleanly
+            } else {
+                alert('Could not process updating details.');
+            }
+        } catch (error) {
+            alert('Error updating student layout records.');
+        }
+    }
+
+    // 4. HTTP DELETE request execution
+    async function deleteStudent(id) {
+        if (!confirm('Permanently remove this student record from directory?')) return;
+
+        try {
+            const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            if (response.ok) {
+                fetchStudents();
+            } else {
+                alert('Failed to erase matching record database row.');
+            }
+        } catch (error) {
+            alert('Error connecting to backend server.');
+        }
+    }
+
+    // 5. HTTP POST request execution (Creation)
+    document.getElementById('studentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const formData = new URLSearchParams();
+        formData.append('name', document.getElementById('name').value);
+        formData.append('email', document.getElementById('email').value);
+        formData.append('course', document.getElementById('course').value);
+
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData
+            });
+
+            if (response.ok) {
+                document.getElementById('studentForm').reset();
+                fetchStudents();
+            } else {
+                alert('Error creating record entries.');
+            }
+        } catch (error) {
+            alert('Communication exception caught.');
+        }
+    });
+
+    // Run automatically on page launch initialization
+    fetchStudents();
+</script>
+</body>
+</html>
